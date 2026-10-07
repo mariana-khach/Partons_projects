@@ -4,11 +4,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Branches
 
-Work lands on **`devel`**; `main` lags behind it. As of **2026-09-22** `origin/devel` contains everything described in this file — the batched torch chain (`893b5d8`, Option A), the removal of the dead single-point paths, the GL-20 φ-quadrature switch, the replica failure policy, and the CFF-link interface work. The `vect_optionA` feature branch was merged there and is now identical to `origin/devel`.
+Work lands on **`devel`**; `main` lags behind it. As of **2026-10-07** `origin/devel` contains everything described in this file:
+
+- up to 2026-09-22 — the batched torch chain (`893b5d8`, Option A), the removal of the dead single-point paths, the GL-20 φ-quadrature switch, the replica failure policy, and the CFF-link interface work (merged from `vect_optionA`);
+- issue **#16**, merged via **PR #17** (`1755632`, branch `16-add-dvcs-observables`, since deleted) — the 22 unpolarized-target observables (A_LU, A_C, cross sections), the unit-carrying `PhysicalType<torch::Tensor>` chain, the observable selected from the data-file header, the moment leaves re-parented onto their PARTONS classes with the scalar fallback, the removal of the `DVCSCFFScalarTorch` adapter, the `ConvolCoeffFunctionModuleTorch` rename, the generic CFF step moved into the process base, and the process selected by name.
 
 Two things worth knowing before writing closing keywords in commit messages:
 
-- GitHub auto-closes an issue only when the commit reaches the **default** branch, which here is `main`. A `closes #N` that lands on `devel` leaves the issue open until `devel` → `main`, so those get closed by hand. This is why #12 stayed open for three weeks after its work was merged.
+- GitHub auto-closes an issue only when the commit reaches the **default** branch, which here is `main`. A `closes #N` — in a commit or a PR description — that lands on `devel` leaves the issue open until `devel` → `main`, so those get closed by hand. This is why #12 stayed open for three weeks after its work was merged, and why #16 had to be closed by hand after PR #17.
 - `vectorized_calc` holds an alternative **Option B (raw-tensor)** batching experiment that was not taken. The shipped design is Option A — batching pushed down into the existing layers rather than a separate raw-tensor entry point.
 
 The dated session notes below name the branch each piece of work happened on. Those are historical: they are not rewritten when a branch is merged or deleted.
