@@ -2,14 +2,12 @@
 // Created by Mariana Khachatryan on 9/23/26.
 //
 
-#include "NNFit/Theory/Beans/Obs/DVCS/DVCSObservableResultTorch.h"
 #include "NNFit/Theory/Modules/Obs/DVCS/DVCSCrossSectionUUMinusPhiIntegratedTorch.h"
 
 #include <NumA/integration/one_dimension/IntegratorType1D.h>
 #include <partons/BaseObjectRegistry.h>
 #include <partons/FundamentalPhysicalConstants.h>
 
-#include <vector>
 
 #include "NNFit/Theory/Modules/Processes/DVCS/DVCSProcessModuleTorch.h"
 
@@ -70,20 +68,8 @@ PARTONS::PhysicalType<torch::Tensor> DVCSCrossSectionUUMinusPhiIntegratedTorch::
 
     // Each kinematic's own phi is ignored: this observable integrates over the
     // full phi range regardless, as the moment leaves do.
-    const size_t N = kinematics.size();
-    std::vector<double> xBVec(N), tVec(N), Q2Vec(N), EVec(N);
-    for (size_t i = 0; i < N; ++i) {
-        const PARTONS::DVCSObservableKinematic& kin = kinematics[i];
-        xBVec[i] = kin.getXB().getValue();
-        tVec[i]  = kin.getT().getValue();
-        Q2Vec[i] = kin.getQ2().getValue();
-        EVec[i]  = kin.getE().getValue();
-    }
-    const torch::TensorOptions f64 = torch::TensorOptions().dtype(torch::kFloat64);
-    torch::Tensor xB = torch::tensor(xBVec, f64);
-    torch::Tensor t  = torch::tensor(tVec, f64);
-    torch::Tensor Q2 = torch::tensor(Q2Vec, f64);
-    torch::Tensor E  = torch::tensor(EVec, f64);
+    const KinematicsBatch k = unpackKinematics(kinematics);
+    const torch::Tensor &xB = k.xB, &t = k.t, &Q2 = k.Q2, &E = k.E;
 
     // The pointwise layer is a static of the torch pointwise class, which this
     // leaf no longer derives from (it derives from PARTONS::DVCSCrossSectionUUMinusPhiIntegrated).
@@ -114,8 +100,5 @@ PARTONS::PhysicalType<double> DVCSCrossSectionUUMinusPhiIntegratedTorch::compute
     if (!DVCSProcessModuleTorch::tryFrom(m_pProcessModule))
         return PARTONS::DVCSCrossSectionUUMinusPhiIntegrated::computeObservable(kinematic, gpdType);
 
-    torch::NoGradGuard no_grad;
-    DVCSObservableResultTorch r = computeTensor(kinematic);
-    return PARTONS::PhysicalType<double>(r.getTensor().item<double>(),
-            r.getUnit());
+    return computeObservableFromTensor(kinematic);
 }
