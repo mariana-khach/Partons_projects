@@ -6,7 +6,9 @@
 #define DVCS_OBSERVABLE_TORCH_H
 
 #include <partons/beans/List.h>
+#include <ElementaryUtils/logger/CustomException.h>
 #include <partons/beans/observable/DVCS/DVCSObservableKinematic.h>
+#include <partons/modules/observable/DVCS/DVCSObservable.h>
 #include <partons/utils/type/PhysicalType.h>
 #include <torch/torch.h>
 
@@ -14,6 +16,7 @@
 
 #include "NNFit/Theory/Beans/Obs/DVCS/DVCSObservableResultTorch.h"
 #include "NNFit/Theory/Modules/Obs/ObservableTorch.h"
+#include "NNFit/Theory/Modules/PartonsModuleLifecycle.h"
 
 /**
  * @class DVCSObservableTorch
@@ -22,7 +25,10 @@
  *        twin of PARTONS::DVCSObservable.
  *
  * Holds the DVCS-specific code every torch observable leaf shares, exactly as
- * PARTONS::DVCSObservable holds what every scalar DVCS leaf shares. It is a
+ * PARTONS::DVCSObservable holds what every scalar DVCS leaf shares -- including,
+ * since 2026-10-19, the implementation of the entry points computeTensor() /
+ * computeTensorBatch(), which ObservableTorch<K> declares pure virtual as
+ * Observable<K,R> declares compute(). It is a
  * mixin (it does not derive from PARTONS): each leaf derives from its own
  * PARTONS class plus this, so the PARTONS lifecycle, the process pointer and
  * compute() come from the PARTONS side.
@@ -42,6 +48,33 @@ class DVCSObservableTorch
 public:
 
     virtual ~DVCSObservableTorch() = default;
+
+    /**
+     * Tensor twin of DVCSObservable::compute(): run the module lifecycle
+     * (initModule, isModuleWellConfigured -- on the leaf's PARTONS side, so a
+     * leaf's own overrides run), call the leaf's computeTensorImpl() hook, and
+     * wrap the value in the result bean with the module's name -- the same
+     * three steps, in the same order.
+     */
+    DVCSObservableResultTorch computeTensor(
+            const PARTONS::DVCSObservableKinematic& kinematic) override {
+        PARTONS::DVCSObservable& self = partonsObservable();
+        runLifecycle(self);
+        PARTONS::List<PARTONS::DVCSObservableKinematic> one;
+        one.add(kinematic);
+        return DVCSObservableResultTorch(computeTensorImpl(kinematic), one,
+                self.getClassName());
+    }
+
+    /** Batched sibling of computeTensor(): the same steps over N points. */
+    DVCSObservableResultTorch computeTensorBatch(
+            const PARTONS::List<PARTONS::DVCSObservableKinematic>& kinematics)
+            override {
+        PARTONS::DVCSObservable& self = partonsObservable();
+        runLifecycle(self);
+        return DVCSObservableResultTorch(computeTensorImplBatch(kinematics),
+                kinematics, self.getClassName());
+    }
 
 protected:
 
@@ -89,6 +122,24 @@ protected:
         DVCSObservableResultTorch r = computeTensor(kinematic);
         return PARTONS::PhysicalType<double>(r.getTensor().item<double>(),
                 r.getUnit());
+    }
+
+private:
+
+    /** This object's PARTONS side (a cross-cast: this mixin is not a PARTONS class). */
+    PARTONS::DVCSObservable& partonsObservable() {
+        PARTONS::DVCSObservable* self = dynamic_cast<PARTONS::DVCSObservable*>(this);
+        if (!self) {
+            throw ElemUtils::CustomException("DVCSObservableTorch", __func__,
+                    "A torch observable must also derive from PARTONS::DVCSObservable.");
+        }
+        return *self;
+    }
+
+    /** initModule() then isModuleWellConfigured(), as DVCSObservable::compute(). */
+    static void runLifecycle(PARTONS::DVCSObservable& self) {
+        PartonsModuleLifecycle<PARTONS::DVCSObservable>::callInitModule(self);
+        PartonsModuleLifecycle<PARTONS::DVCSObservable>::callIsModuleWellConfigured(self);
     }
 };
 

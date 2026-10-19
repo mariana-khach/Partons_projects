@@ -665,7 +665,7 @@ TORCH (tensor path, grad-carrying)                              SCALAR (PARTONS)
 ObservableServiceTorch::computeManyKinematicTorch          ↔  ObservableService::computeManyKinematic
    computeSingleKinematicTorch                             ↔     computeSingleKinematic
    → ObservableResultTorch<K>  (one bean, [N] tensor)      ↔     → List<ObservableResult> (N beans)
-ObservableTorch::computeTensorBatch (template method)      ↔  Observable::compute
+DVCSObservableTorch::computeTensorBatch (lifecycle+wrap) ↔  DVCSObservable::compute
    computeTensorImplBatch (hook)                           ↔     computeObservable
    → PhysicalType<torch::Tensor>                           ↔     → PhysicalType<double>
 DVCSAluMinusSin1PhiTorch::computeTensorImplBatch (moment)  ↔  DVCSAluMinusSin1Phi::computeObservable
@@ -680,7 +680,8 @@ DVCSProcessModuleTorch::crossSectionTensorBatch (Σ)        ↔  DVCSProcessModu
 DVCSConvolCoeffFunctionServiceTorch                        ↔  DVCSConvolCoeffFunctionService
    ::computeManyKinematicTorch(xi, t, Q2, μF², μR², pCFF)  ↔     ::computeSingleKinematic(ccfKin, pCFF, gpdType)
 DVCSConvolCoeffFunctionModuleTorch                         ↔  DVCSConvolCoeffFunctionModule
-   ::computeAllCFFsTensorBatch  (the network)              ↔     ::compute → computeCFF
+   ::computeAllCFFsTensorBatch  (template method)          ↔     ::compute  (initModule, checks)
+     → computeAllCFFsTensorBatchImpl  (the network)        ↔       → computeCFF  (DVCSCFFNN, …)
    (any other module: the service loops its scalar
     computeSingleKinematic per point, no grad)
 ```

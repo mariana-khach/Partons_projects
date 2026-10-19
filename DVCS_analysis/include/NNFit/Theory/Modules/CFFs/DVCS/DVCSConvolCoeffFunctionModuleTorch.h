@@ -5,9 +5,14 @@
 #ifndef DVCS_CONVOL_COEFF_FUNCTION_MODULE_TORCH_H
 #define DVCS_CONVOL_COEFF_FUNCTION_MODULE_TORCH_H
 
+#include <ElementaryUtils/logger/CustomException.h>
+#include <ElementaryUtils/logger/LoggerManager.h>
+#include <partons/modules/convol_coeff_function/DVCS/DVCSConvolCoeffFunctionModule.h>
+#include <partons/Partons.h>
 #include <torch/torch.h>
 
 #include "NNFit/Theory/Modules/CFFs/ConvolCoeffFunctionModuleTorch.h"
+#include "NNFit/Theory/Modules/PartonsModuleLifecycle.h"
 
 namespace PARTONS {
 class DVCSObservableKinematic;
@@ -93,9 +98,49 @@ public:
      * A CFF source parameterized in xB (the network) converts back itself:
      * xB = 2*xi / (1 + xi), one tensor op.
      *
+     * A template method, the tensor twin of
+     * DVCSConvolCoeffFunctionModule::compute(): it runs the module's
+     * initModule(), checks the kinematics, then calls the implementation's
+     * computeAllCFFsTensorBatchImpl() -- as compute() runs initModule() and
+     * isModuleWellConfigured() and then the per-type computeCFF().
+     *
+     * PARTONS' isModuleWellConfigured() itself is NOT called: its only check
+     * (Q2 >= 0) reads m_Q2, which the per-point setKinematics() sets and a
+     * batch never does, so it would test a stale value. The same check is made
+     * here over the whole batch instead, with the same warning.
+     *
      * @param xi,t,Q2,muF2,muR2 [N] kinematics tensors, no grad.
      */
-    virtual AllCFFsTensorBatch computeAllCFFsTensorBatch(const torch::Tensor& xi,
+    AllCFFsTensorBatch computeAllCFFsTensorBatch(const torch::Tensor& xi,
+            const torch::Tensor& t, const torch::Tensor& Q2,
+            const torch::Tensor& muF2, const torch::Tensor& muR2) {
+
+        PARTONS::DVCSConvolCoeffFunctionModule* self =
+                dynamic_cast<PARTONS::DVCSConvolCoeffFunctionModule*>(this);
+        if (!self) {
+            throw ElemUtils::CustomException("DVCSConvolCoeffFunctionModuleTorch",
+                    __func__, "A torch CFF module must also derive from "
+                    "PARTONS::DVCSConvolCoeffFunctionModule.");
+        }
+        PartonsModuleLifecycle<PARTONS::DVCSConvolCoeffFunctionModule>::callInitModule(*self);
+
+        if ((Q2 < 0.).any().item<bool>()) {
+            PARTONS::Partons::getInstance()->getLoggerManager()->warn(
+                    self->getClassName(), __func__,
+                    "Input value of Q2 is not > 0 for at least one point of the batch.");
+        }
+
+        return computeAllCFFsTensorBatchImpl(xi, t, Q2, muF2, muR2);
+    }
+
+protected:
+
+    /**
+     * The implementation's CFF evaluation -- the tensor twin of computeCFF(),
+     * except that it returns all four CFFs at once, so there is no per-type
+     * loop for the template method above to run.
+     */
+    virtual AllCFFsTensorBatch computeAllCFFsTensorBatchImpl(const torch::Tensor& xi,
             const torch::Tensor& t, const torch::Tensor& Q2,
             const torch::Tensor& muF2, const torch::Tensor& muR2) = 0;
 };

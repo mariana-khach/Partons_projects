@@ -83,20 +83,6 @@ public:
     torch::Tensor computeCFFTensor(PARTONS::GPDType::Type type);
 
     /**
-     * One batched NN forward pass returning all four CFFs as [N] complex
-     * tensors with the autograd graph connected to the network parameters.
-     *
-     * Receives CCF kinematics like any CFF module (see DVCSConvolCoeffFunctionModuleTorch) and
-     * converts back to the network's own feature, xB = 2*xi / (1 + xi). muF2
-     * and muR2 are ignored: the network is scale-blind by construction, its
-     * inputs being (xB, t, Q2) -- the long-standing caveat, unchanged here.
-     * @param xi,t,Q2,muF2,muR2 [N] kinematics tensors.
-     */
-    AllCFFsTensorBatch computeAllCFFsTensorBatch(const torch::Tensor& xi,
-            const torch::Tensor& t, const torch::Tensor& Q2,
-            const torch::Tensor& muF2, const torch::Tensor& muR2) override;
-
-    /**
      * Batched (N-point) sibling of computeCFFTensor(): the CFF of a single
      * GPD type as an [N] complex tensor. Returns 0 for types the network
      * does not output.
@@ -131,6 +117,23 @@ public:
             double xPow = 0.0);
 
 protected:
+
+    /**
+     * One batched NN forward pass returning all four CFFs as [N] complex
+     * tensors with the autograd graph connected to the network parameters.
+     *
+     * Receives CCF kinematics like any CFF module (see DVCSConvolCoeffFunctionModuleTorch) and
+     * converts back to the network's own feature, xB = 2*xi / (1 + xi). muF2
+     * and muR2 are ignored: the network is scale-blind by construction, its
+     * inputs being (xB, t, Q2) -- the long-standing caveat, unchanged here.
+     * The hook behind the base's computeAllCFFsTensorBatch() template method,
+     * which callers use -- protected, as computeCFF() is reached through
+     * PARTONS' compute().
+     * @param xi,t,Q2,muF2,muR2 [N] kinematics tensors.
+     */
+    AllCFFsTensorBatch computeAllCFFsTensorBatchImpl(const torch::Tensor& xi,
+            const torch::Tensor& t, const torch::Tensor& Q2,
+            const torch::Tensor& muF2, const torch::Tensor& muR2) override;
 
     /**
      * Copy constructor.
