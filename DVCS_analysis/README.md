@@ -677,10 +677,12 @@ DVCSProcessModuleTorch::prepareTensorBatch                 ↔  DVCSProcessModul
 DVCSProcessModuleTorch::crossSectionTensorBatch (Σ)        ↔  DVCSProcessModule::compute(…,VCSSubProcessType)
    → PhysicalType<torch::Tensor> (GEVm2)                   ↔     → PhysicalType<double> (GEVm2)
    crossSectionBH/VCS/InterfTensorBatch                    ↔     CrossSectionBH/VCS/Interf
+DVCSConvolCoeffFunctionServiceTorch                        ↔  DVCSConvolCoeffFunctionService
+   ::computeManyKinematicTorch(xi, t, Q2, μF², μR², pCFF)  ↔     ::computeSingleKinematic(ccfKin, pCFF, gpdType)
 DVCSConvolCoeffFunctionModuleTorch                         ↔  DVCSConvolCoeffFunctionModule
    ::computeAllCFFsTensorBatch  (the network)              ↔     ::compute → computeCFF
-   or scalarCFFsTensorBatch  (any scalar CFF module,
-      per-point compute(), no grad)
+   (any other module: the service loops its scalar
+    computeSingleKinematic per point, no grad)
 ```
 
 **Class hierarchy** — every torch class sits directly under the PARTONS class it mirrors, plus a torch mixin; torch-to-torch reuse goes through calls (statics), never inheritance:
@@ -804,8 +806,8 @@ its own.
 **Since 2026-10-02 the adapter was optional, and on 2026-10-07 it was removed.**
 `DVCSProcessBMJ12Torch` accepts any PARTONS CFF module directly, exactly as the scalar process
 does: when the attached module does not implement `DVCSConvolCoeffFunctionModuleTorch`, the process evaluates it
-per point through `DVCSProcessModuleTorch::scalarCFFsTensorBatch()` and packs the results into
-no-grad tensors.  Nothing is lost, since a parametric model has no parameters in the graph.
+per point through the CFF service `DVCSConvolCoeffFunctionServiceTorch` (PARTONS' own scalar
+`computeSingleKinematic`, GPD-type filtering included) and packs the results into no-grad tensors.  Nothing is lost, since a parametric model has no parameters in the graph.
 `observ_calc_scalar_cff()` now attaches `DVCSCFFConstant` directly; its 28 tests reproduce the
 adapter-era output line for line.
 

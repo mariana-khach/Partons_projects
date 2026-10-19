@@ -726,8 +726,8 @@ void CFF_NN_Fitter::observ_calc_scalar_cff(unsigned int nativeClassId,
     DVCSConvolCoeffFunctionModule* pCFFScalarB = makeConstantCFFModule();
 
     // Attached directly, exactly as on path A: the torch process accepts any
-    // PARTONS CFF module, evaluating a scalar one per point and packing the
-    // results into no-grad tensors (DVCSProcessModuleTorch::scalarCFFsTensorBatch).
+    // PARTONS CFF module: the CFF service (DVCSConvolCoeffFunctionServiceTorch)
+    // evaluates a scalar one per point and packs the results into no-grad tensors.
     // The process hands it CCF kinematics exactly as it would the network.
 
     DVCSXiConverterModule* pXiB =

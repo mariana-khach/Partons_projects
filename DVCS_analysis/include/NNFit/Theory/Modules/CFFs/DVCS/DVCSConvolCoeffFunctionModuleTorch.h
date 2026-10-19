@@ -32,8 +32,8 @@ class DVCSObservableKinematic;
  * CONCRETE DVCSCFFNNTorch -- pinning the whole tensor chain to one CFF
  * implementation. Casting to this interface instead lets any tensor CFF source
  * drive the chain. (A plain scalar PARTONS CFF module needs no such
- * interface: the process evaluates it per point, see
- * DVCSProcessModuleTorch::scalarCFFsTensorBatch.)
+ * interface: the CFF service evaluates it per point, see
+ * DVCSConvolCoeffFunctionServiceTorch::computeManyKinematicTorch.)
  *
  * Sits at the channel layer, under the generic ConvolCoeffFunctionModuleTorch<K> -- the same
  * shape as DVCSProcessModuleTorch under ProcessModuleTorch<K>, and as PARTONS'

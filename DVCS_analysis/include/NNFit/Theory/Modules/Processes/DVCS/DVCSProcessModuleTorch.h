@@ -22,6 +22,7 @@
 #include <partons/BaseObjectRegistry.h>
 #include <partons/ModuleObjectFactory.h>
 #include <partons/Partons.h>
+#include <partons/ServiceObjectRegistry.h>
 #include <torch/torch.h>
 
 #include <complex>
@@ -31,6 +32,7 @@
 
 #include "NNFit/Theory/Modules/CFFs/DVCS/DVCSConvolCoeffFunctionModuleTorch.h"
 #include "NNFit/Theory/Modules/Processes/ProcessModuleTorch.h"
+#include "NNFit/Theory/Modules/Services/DVCS/DVCSConvolCoeffFunctionServiceTorch.h"
 
 /**
  * @class DVCSProcessModuleTorch
@@ -257,10 +259,16 @@ protected:
      * (xB, t, Q2, E) into the CCF kinematics (xi, t, Q2, muF2, muR2), once per
      * prepare (N scalar calls).
      *
-     * Any CFF module PARTONS accepts is accepted here. One implementing
-     * DVCSConvolCoeffFunctionModuleTorch (the network) is asked for tensors
-     * directly -- the path that carries a gradient; any other is evaluated per
-     * point by scalarCFFsTensorBatch().
+     * Like the scalar step, it does not call the CFF module itself: it hands
+     * the module to the CFF service (DVCSConvolCoeffFunctionServiceTorch, the
+     * twin of DVCSConvolCoeffFunctionService), which asks the network for
+     * tensors or, for a plain PARTONS CFF module, goes point by point through
+     * PARTONS' own scalar service call. Any CFF module PARTONS accepts is
+     * therefore accepted here.
+     *
+     * Unlike the scalar step there is no cache keyed on the CCF kinematics:
+     * during training the network changes between calls at fixed kinematics,
+     * so a cached result would be stale and would cut the gradient.
      *
      * The modules are read through PARTONS' public getters on the process's
      * own PARTONS base (a cross-cast: this mixin is not a PARTONS class).
@@ -299,78 +307,14 @@ protected:
         torch::Tensor muF2 = torch::tensor(muF2Vec, f64);
         torch::Tensor muR2 = torch::tensor(muR2Vec, f64);
 
-        DVCSConvolCoeffFunctionModuleTorch* pTorch =
-                dynamic_cast<DVCSConvolCoeffFunctionModuleTorch*>(pCCF);
-        return pTorch ? pTorch->computeAllCFFsTensorBatch(xi, t, Q2, muF2, muR2)
-                      : scalarCFFsTensorBatch(*pCCF, xi, t, Q2, muF2, muR2);
-    }
-
-    /**
-     * The CFFs of a SCALAR PARTONS CFF module (DVCSCFFConstant,
-     * DVCSCFFStandard, ...) as tensors: one ordinary compute() per point, all
-     * four CFFs per call, packed into [N] no-grad complex tensors. This is how
-     * a torch process accepts any CFF module PARTONS accepts, as the scalar
-     * process does; a module implementing DVCSConvolCoeffFunctionModuleTorch is asked for
-     * tensors directly instead. No gradient is lost -- a parametric model has
-     * no parameters in the graph.
-     *
-     * Components the model does not provide come back zero, matching the
-     * network's behaviour for CFFs outside its output layer.
-     * @param xi,t,Q2,muF2,muR2 [N] CCF kinematics, converted by the process.
-     */
-    static DVCSConvolCoeffFunctionModuleTorch::AllCFFsTensorBatch scalarCFFsTensorBatch(
-            PARTONS::DVCSConvolCoeffFunctionModule& scalarCFF,
-            const torch::Tensor& xi, const torch::Tensor& t,
-            const torch::Tensor& Q2, const torch::Tensor& muF2,
-            const torch::Tensor& muR2) {
-
-        // The four CFFs the BMJ12 tensor layer consumes, in its storage order.
-        const PARTONS::GPDType::Type types[4] = { PARTONS::GPDType::H,
-                PARTONS::GPDType::E, PARTONS::GPDType::Ht, PARTONS::GPDType::Et };
-
-        PARTONS::List<PARTONS::GPDType> gpdTypes;
-        for (int k = 0; k < 4; ++k)
-            gpdTypes.add(PARTONS::GPDType(types[k]));
-
-        const int64_t N = xi.size(0);
-        std::vector<std::vector<double> > re(4, std::vector<double>(N, 0.));
-        std::vector<std::vector<double> > im(4, std::vector<double>(N, 0.));
-
-        for (int64_t i = 0; i < N; ++i) {
-            PARTONS::DVCSConvolCoeffFunctionKinematic ccfKin(xi[i].item<double>(),
-                    t[i].item<double>(), Q2[i].item<double>(),
-                    muF2[i].item<double>(), muR2[i].item<double>());
-
-            PARTONS::DVCSConvolCoeffFunctionResult result =
-                    scalarCFF.compute(ccfKin, gpdTypes);
-
-            // Read through the map rather than getResult(), so a CFF the model
-            // does not provide stays zero instead of throwing.
-            const std::map<PARTONS::GPDType::Type, std::complex<double> >& values =
-                    result.getResultsByGpdType();
-            for (int k = 0; k < 4; ++k) {
-                std::map<PARTONS::GPDType::Type, std::complex<double> >::const_iterator it =
-                        values.find(types[k]);
-                if (it != values.end()) {
-                    re[k][i] = it->second.real();
-                    im[k][i] = it->second.imag();
-                }
-            }
-        }
-
-        const torch::TensorOptions f64 = torch::TensorOptions().dtype(torch::kFloat64);
-        torch::Tensor cff[4];
-        for (int k = 0; k < 4; ++k) {
-            cff[k] = torch::complex(torch::tensor(re[k], f64),
-                    torch::tensor(im[k], f64)); // [N] complex double, no grad
-        }
-
-        DVCSConvolCoeffFunctionModuleTorch::AllCFFsTensorBatch cffs;
-        cffs.H  = cff[0];
-        cffs.E  = cff[1];
-        cffs.Ht = cff[2];
-        cffs.Et = cff[3];
-        return cffs;
+        // Through the service, as DVCSProcessModule::computeConvolCoeffFunction
+        // goes through DVCSConvolCoeffFunctionService. Registered once per
+        // session; fetched by name, as PARTONS has no typed getter for it.
+        const DVCSConvolCoeffFunctionServiceTorch* pService =
+                static_cast<const DVCSConvolCoeffFunctionServiceTorch*>(
+                        PARTONS::Partons::getInstance()->getServiceObjectRegistry()->get(
+                                "DVCSConvolCoeffFunctionServiceTorch"));
+        return pService->computeManyKinematicTorch(xi, t, Q2, muF2, muR2, pCCF);
     }
 
     /// CFFs of the current batch, set by prepareTensorBatch() before
