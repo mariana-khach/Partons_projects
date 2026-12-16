@@ -107,10 +107,10 @@ Work lands on **`devel`**; `main` lags behind it.  As of **2026-12-15**:
   policy, the CFF-link tensor interface, and issue **#16** (the 22 unpolarized-target observables,
   units through the chain, the observable chosen by the data file's header, the process chosen by
   name), merged via **PR #17**.
-- The 2026-10-16 and 2026-10-19 refactors (see
-  [October 2026](#every-link-follows-partons-structure-2026-10-02-to-2026-10-19)) are on branch
-  **`dvcs-observable-torch-shared-code`**, tracked by issue **#18**, and are **not yet in
-  `devel`**.
+- Issue **#18** — the 2026-10-16 and 2026-10-19 refactors (see
+  [October 2026](#every-link-follows-partons-structure-2026-10-02-to-2026-10-19)) and this README
+  refresh — was developed on branch **`dvcs-observable-torch-shared-code`** and merged into
+  `devel` by pull request.
 
 `vectorized_calc` holds an alternative **Option B (raw-tensor)** batching experiment that was not
 taken — the shipped design pushes the batch dimension down into the existing layers instead.
@@ -1156,7 +1156,7 @@ previous output line for line (0 of 791 lines differ), and after a central fit t
 the full session notes.
 
 The 2026-10-02 to 2026-10-07 work was merged into `devel` with PR #17.  The 2026-10-16 and
-2026-10-19 work is on branch `dvcs-observable-torch-shared-code` (issue #18).
+2026-10-19 work was done on branch `dvcs-observable-torch-shared-code` (issue #18).
 
 **Any PARTONS CFF module plugs into the torch process (2026-10-02).**  `DVCSProcessBMJ12Torch` used
 to accept only a CFF module with a tensor interface.  Now, as the scalar process does, it takes
