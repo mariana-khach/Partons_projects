@@ -23,14 +23,20 @@ H, E, H̃, Ẽ — complex-valued functions of Bjorken-x (xB), momentum transfer
 photon virtuality (Q²) — which are related to Generalised Parton Distributions (GPDs) by
 a perturbative QCD convolution.
 
-The primary observable studied here is the **beam-spin asymmetry**
+The first observable studied here, and still the one the verification paths compute, is the
+**beam-spin asymmetry**
 
 ```
 A_LU^{sin1φ} = (1/π) ∫₀^{2π} dφ sin(φ) [σ(λ=+1,φ) − σ(λ=−1,φ)] / [σ(λ=+1,φ) + σ(λ=−1,φ)]
 ```
 
-which is sensitive mainly to Im(H) at leading twist.  The cross-section formulae follow the
-BMJ12 convention (Belitsky, Mueller, Ji — arXiv:1212.6674).
+which is sensitive mainly to Im(H) at leading twist.  The fit is no longer tied to it: the data
+file's header picks the observable, and any of the 22 unpolarized-target observables can be fitted
+(see [Which observables can be fitted](#which-observables-can-be-fitted)).  Three datasets have
+been fitted so far: A_LU^{sin1φ} (CLAS 2007), the beam-charge asymmetry A_C^{cos0φ} (HERMES 2012)
+and the beam-spin cross-section difference (CLAS 2018) — see [Datasets fitted](#datasets-fitted).
+The cross-section formulae follow the BMJ12 convention (Belitsky, Mueller, Ji —
+arXiv:1212.6674).
 
 ---
 
@@ -42,49 +48,69 @@ DVCS_analysis/
 │   └── NNFit/              # Neural-network fit subsystem
 │       ├── CFF_NN_Fit.cpp   # CFF_NN_Fitter: train / predict / replicas / verification paths
 │       ├── CustomLoss.cpp   # reduced chi^2/n on the observable, through the tensor chain
-│       ├── NN_Fit.cpp
+│       ├── NN_Fit.cpp       # NN_Fitter, used only by the older NN_CFF_fit executable
 │       └── Theory/         # Differentiable physics layer (libtorch + PARTONS subclasses)
+│           ├── Beans/Obs/              # ObservableResultTorch.h (result bean, header-only)
+│           │   └── DVCS/               # DVCSObservableResultTorch.h (DVCS alias)
 │           └── Modules/                # PARTONS-registered tensor modules + generic templates
-│               ├── MathIntegratorModuleTorch.cpp
-│               ├── CFFs/DVCS/          # DVCSConvolCoeffFunctionModuleTorch.h (interface),
-│               │                       # DVCSCFFNNTorch.cpp
+│               ├── MathIntegratorModuleTorch.cpp   # differentiable phi-integration
+│               ├── PartonsModuleLifecycle.h        # calls PARTONS' protected setup/check hooks
+│               ├── CFFs/               # ConvolCoeffFunctionModuleTorch.h (generic)
+│               │   └── DVCS/           # DVCSConvolCoeffFunctionModuleTorch.h (interface),
+│               │                       # DVCSCFFNNTorch.cpp (the network)
 │               ├── Processes/          # ProcessModuleTorch.h (generic)
 │               │   └── DVCS/           # DVCSProcessModuleTorch.h, DVCSProcessBMJ12Torch.cpp
 │               ├── Obs/                # ObservableTorch.h (generic)
-│               │   └── DVCS/           # DVCSObservableTorch.h, DVCSAluMinusTorch.cpp,
-│               │                       # DVCSAluMinusSin1PhiTorch.cpp
+│               │   └── DVCS/           # DVCSObservableTorch.h (shared DVCS code) + 22 leaves:
+│               │                       # 9 DVCSAlu*Torch, 5 DVCSAc*Torch,
+│               │                       # 8 DVCSCrossSection*Torch
 │               └── Services/           # ObservableServiceTorch.h (generic mixin)
-│                   └── DVCS/           # DVCSObservableServiceTorch.cpp
-├── include/                # Headers mirroring src/
+│                   └── DVCS/           # DVCSObservableServiceTorch.cpp,
+│                                       # DVCSConvolCoeffFunctionServiceTorch.cpp
+├── include/                # Headers mirroring src/ (header-only classes live only here)
 ├── bin/                    # Compiled executables (CMake output)
+├── data/                   # PARTONS XML schema and example XML scenarios
 ├── My_Analysis/
 │   ├── Codes/              # Analysis notebooks (learning curves, predictions, CFF scans/bands)
+│   │   ├── CFF_plots_ALU_2007_xpow_replica.ipynb        # one comparison notebook per dataset
+│   │   ├── CFF_plots_AC_2012_xpow_replica.ipynb
+│   │   ├── CFF_plots_XLU_2018_xpow_replica.ipynb
+│   │   ├── CFF_plots_ALU_2007_xpow_replica_Farm.ipynb
 │   │   ├── CFF_obs_train_predict_plot.ipynb
 │   │   ├── CFF_obs_train_predict_plot_xpow.ipynb
-│   │   ├── CFF_plots_ALU_2007_xpow_replica.ipynb
-│   │   ├── CFF_plots_ALU_2007_xpow_replica_Farm.ipynb
-│   │   └── Obs_NN_train_predict_plot.ipynb
+│   │   ├── Obs_NN_train_predict_plot.ipynb
+│   │   ├── compare.ipynb
+│   │   └── hist_from_csv.C
+│   ├── Partons_input/      # Input data files
 │   └── Partons_output/     # CSV/JSON output files from fits and predictions
 ├── libtorch/               # Bundled libtorch installation
 ├── cmake/Modules/          # Find-modules for external libraries
 ├── CMakeLists.txt
+├── Partons_CFF_fit_implement.txt  # Task list for the fit's implementation (done / not done)
 ├── CLAUDE.md               # Developer notes for Claude Code
 └── README.md               # This file
 ```
 
-The `NNFit/Theory/` layout mirrors PARTONS' own `Modules/` directory hierarchy, with `CFFs`,
-`Processes`, `Obs`, and `Services` subdivisions matching the links of the DVCS calculation
-chain.  (A `Beans/Obs/DVCS/` directory existed until 2026-06-17 and is gone — see the
-2026-04-24 section below.)
+The `NNFit/Theory/` layout mirrors PARTONS' own directory hierarchy, with `CFFs`, `Processes`,
+`Obs`, and `Services` subdivisions matching the links of the DVCS calculation chain.  (The
+`Beans/Obs/DVCS/` directory of the 2026-04-24 section was deleted on 2026-06-17; the one there now
+was created on 2026-09-23 for the result bean, and holds different code.)
 
 ---
 
 ## Branches
 
-Work lands on **`devel`**; `main` lags behind it.  As of **2026-09-22** `origin/devel` carries
-everything documented here: the batched torch chain (Option A), the GL-20 φ-quadrature order, the
-replica failure policy, and the CFF-link tensor interface with its scalar-model adapter.  The
-`vect_optionA` feature branch was merged there.
+Work lands on **`devel`**; `main` lags behind it.  As of **2026-12-15**:
+
+- `origin/devel` contains everything documented here **up to 2026-10-07**: the batched torch
+  chain (Option A, merged from `vect_optionA`), the φ-quadrature orders, the replica failure
+  policy, the CFF-link tensor interface, and issue **#16** (the 22 unpolarized-target observables,
+  units through the chain, the observable chosen by the data file's header, the process chosen by
+  name), merged via **PR #17**.
+- Issue **#18** — the 2026-10-16 and 2026-10-19 refactors (see
+  [October 2026](#every-link-follows-partons-structure-2026-10-02-to-2026-10-19)) and this README
+  refresh — was developed on branch **`dvcs-observable-torch-shared-code`** and merged into
+  `devel` by pull request.
 
 `vectorized_calc` holds an alternative **Option B (raw-tensor)** batching experiment that was not
 taken — the shipped design pushes the batch dimension down into the existing layers instead.
@@ -168,19 +194,27 @@ Implements `NN_Fitter`: loads pipe-separated data, builds a `3 → 6(Tanh) → n
 to CSV.  Target labels are CFF values extracted from the data file by column name.
 
 #### `src/Run_CFF_NN_Fit.cpp` — Entry point for the full differentiable pipeline
-Entry point for `Run_CFF_NN_Fit` executable.  Constructs a `CFF_NN_Fitter` with the CLAS07
-BSA dataset (`BSA_CLAS_07_KK_format_ALU_error.csv`, 16 points), the output-layer list (e.g.
-`{"ImH"}`) and `x_pow`, then runs the workflow:
-1. `train_nn()` — central fit: train the NN with a reduced-χ²/n loss on the observable (via `CustomLoss`)
+Entry point for `Run_CFF_NN_Fit` executable.  Constructs a `CFF_NN_Fitter` — first with the
+CLAS07 BSA dataset (`BSA_CLAS_07_KK_format_ALU_error.csv`, 16 points); today with the CLAS 2018
+beam-spin cross-section difference (`BSD_CLAS_18_MH_format_XLU_phi_error.csv`, 3008 points),
+output layer `{"ImH"}`, `x_pow = 0.0` and process `"DVCSProcessBMJ12"` — then runs the workflow:
+1. `train_nn()` — central fit: train the NN with a reduced-χ²/n loss on the observable named in the data file's header (via `CustomLoss`)
 2. `predict()` — evaluate the trained model's observable prediction per point; write `obs_prediction.csv`, `obs_model_eval.csv`, `cff_model.json`
 3. `observ_calc()` — compute `DVCSAluMinusSin1Phi` via the PARTONS service using the trained NN (base PARTONS classes)
 4. `observ_calc_torch()` — the same observable through the PARTONS-tensor module chain (`DVCSObservableServiceTorch::computeSingleKinematicTorch`, gradient preserved)
 5. `observ_calc_torch_scalar()` — drive the `*Torch` subclasses through the *scalar* PARTONS service (verification path; formerly `observ_calc_torch_via_service()`)
-6. `train_replicas(10)` + `export_replicas(OUT_DIR)` — Monte Carlo replica ensemble for the CFF uncertainty band
+6. 28 BMJ12 differential tests (`observ_calc_scalar_cff(...)`, one per observable pair) — **switched off** by `const bool runBMJ12DifferentialTests = false`.  Turn them back on after any change to `DVCSProcessBMJ12Torch` or to an observable's formula, with a small data file (see "Current status / open items")
+7. `train_replicas(10)` + `export_replicas(OUT_DIR)` — Monte Carlo replica ensemble for the CFF uncertainty band
+
+Steps 3–5 always compute `DVCSAluMinusSin1Phi` at one fixed kinematic point, whatever the data
+file holds: they check that the three paths agree, not the fit.
 
 `main()` also wraps the run in a `std::chrono::steady_clock` measurement and prints
 `Total run time: <s> s` at exit (replica training multiplies the single-fit cost by
 `n_replicas × (1 + retries)`).
+
+For the constructor's current arguments and what the runner passes today, see
+[Running the DVCS CFF fit](#running-the-dvcs-cff-fit).
 
 #### `src/NNFit/CFF_NN_Fit.cpp` — CFF fitter with full observable pipeline
 Implements `CFF_NN_Fitter`, the central class of the NNFit subsystem:
@@ -189,21 +223,29 @@ Implements `CFF_NN_Fitter`, the central class of the NNFit subsystem:
   helper: Adam (lr=1e-2, **no** weight decay since 2026-08-05), raw inputs with the min-max
   scaling applied *inside* the NN module, early stopping (patience=1000, max 10000 epochs)
   with best-validation parameter restore, writes `cff_learning_curve.csv`.  Drives observable
-  training via `CustomLoss` (reduced χ²/n between predicted A_LU^{sin1φ} and the measured
-  observable).
+  training via `CustomLoss` (reduced χ²/n between the predicted and measured observable — the
+  one named in the data file's header, computed by its torch version).
 - **`predict()`** — evaluates the trained model's **observable** prediction per data point
   through the same tensor chain, writes `obs_prediction.csv` (per-point true/pred),
   `obs_model_eval.csv` (MSE, R², reduced χ²/n) and `cff_model.json`.
 - **`train_replicas()` / `export_replicas()`** — the Monte Carlo replica ensemble
   (see the 2026-09-01 section below).
 - **`observ_calc()`** — plugs `m_net` into the PARTONS pipeline via `DVCSCFFNNTorch`,
-  uses `DVCSProcessBMJ12` + `DVCSScalesQ2Multiplier` (μF²=μR²=Q²) and calls the PARTONS
-  observable service to compute `DVCSAluMinusSin1Phi`.
+  uses the process named by `process_name` (default `DVCSProcessBMJ12`) +
+  `DVCSScalesQ2Multiplier` (μF²=μR²=Q²) and calls the PARTONS observable service to compute
+  `DVCSAluMinusSin1Phi`.
 - **`observ_calc_torch()`** — computes the same observable through the PARTONS-registered
-  *tensor* module chain (`DVCSCFFNNTorch` → `DVCSProcessBMJ12Torch` →
-  `DVCSAluMinusSin1PhiTorch`), keeping the entire calculation inside the libtorch autograd
-  graph. Wired through `BaseObjectRegistry` exactly like `observ_calc()`, only the three
-  `*Torch` subclasses are substituted in. See the 2026-05-20 section below for details.
+  *tensor* module chain (`DVCSCFFNNTorch` → the process's torch twin, e.g.
+  `DVCSProcessBMJ12Torch` → `DVCSAluMinusSin1PhiTorch`), keeping the entire calculation inside
+  the libtorch autograd graph. Wired through `BaseObjectRegistry` exactly like `observ_calc()`,
+  only the `*Torch` subclasses are substituted in. See the 2026-05-20 section below for details.
+- **`observ_calc_torch_scalar()`** — the same `*Torch` classes driven through the *scalar*
+  PARTONS service; their scalar methods wrap the tensor ones, so this runs the torch physics
+  with the gradient dropped (a verification path).
+- **`observ_calc_scalar_cff(nativeClassId, torchClassId, label, spread_phi)`** — the BMJ12
+  differential test: fixed CFFs (`DVCSCFFConstant`) through PARTONS' native process and through
+  its torch twin, at every point of the data file, printing a per-point table and the maximum
+  deviation.  No trained network needed.  See the 2026-09-21 section below.
 
 #### `src/NNFit/Theory/Modules/CFFs/DVCS/DVCSCFFNNTorch.cpp` — PARTONS CFF module wrapping a libtorch model
 A PARTONS `DVCSConvolCoeffFunctionModule` that bridges the libtorch NN and the PARTONS
@@ -665,7 +707,7 @@ TORCH (tensor path, grad-carrying)                              SCALAR (PARTONS)
 ObservableServiceTorch::computeManyKinematicTorch          ↔  ObservableService::computeManyKinematic
    computeSingleKinematicTorch                             ↔     computeSingleKinematic
    → ObservableResultTorch<K>  (one bean, [N] tensor)      ↔     → List<ObservableResult> (N beans)
-ObservableTorch::computeTensorBatch (template method)      ↔  Observable::compute
+DVCSObservableTorch::computeTensorBatch (lifecycle+wrap) ↔  DVCSObservable::compute
    computeTensorImplBatch (hook)                           ↔     computeObservable
    → PhysicalType<torch::Tensor>                           ↔     → PhysicalType<double>
 DVCSAluMinusSin1PhiTorch::computeTensorImplBatch (moment)  ↔  DVCSAluMinusSin1Phi::computeObservable
@@ -677,10 +719,13 @@ DVCSProcessModuleTorch::prepareTensorBatch                 ↔  DVCSProcessModul
 DVCSProcessModuleTorch::crossSectionTensorBatch (Σ)        ↔  DVCSProcessModule::compute(…,VCSSubProcessType)
    → PhysicalType<torch::Tensor> (GEVm2)                   ↔     → PhysicalType<double> (GEVm2)
    crossSectionBH/VCS/InterfTensorBatch                    ↔     CrossSectionBH/VCS/Interf
+DVCSConvolCoeffFunctionServiceTorch                        ↔  DVCSConvolCoeffFunctionService
+   ::computeManyKinematicTorch(xi, t, Q2, μF², μR², pCFF)  ↔     ::computeSingleKinematic(ccfKin, pCFF, gpdType)
 DVCSConvolCoeffFunctionModuleTorch                         ↔  DVCSConvolCoeffFunctionModule
-   ::computeAllCFFsTensorBatch  (the network)              ↔     ::compute → computeCFF
-   or scalarCFFsTensorBatch  (any scalar CFF module,
-      per-point compute(), no grad)
+   ::computeAllCFFsTensorBatch  (template method)          ↔     ::compute  (initModule, checks)
+     → computeAllCFFsTensorBatchImpl  (the network)        ↔       → computeCFF  (DVCSCFFNN, …)
+   (any other module: the service loops its scalar
+    computeSingleKinematic per point, no grad)
 ```
 
 **Class hierarchy** — every torch class sits directly under the PARTONS class it mirrors, plus a torch mixin; torch-to-torch reuse goes through calls (statics), never inheritance:
@@ -804,8 +849,8 @@ its own.
 **Since 2026-10-02 the adapter was optional, and on 2026-10-07 it was removed.**
 `DVCSProcessBMJ12Torch` accepts any PARTONS CFF module directly, exactly as the scalar process
 does: when the attached module does not implement `DVCSConvolCoeffFunctionModuleTorch`, the process evaluates it
-per point through `DVCSProcessModuleTorch::scalarCFFsTensorBatch()` and packs the results into
-no-grad tensors.  Nothing is lost, since a parametric model has no parameters in the graph.
+per point through the CFF service `DVCSConvolCoeffFunctionServiceTorch` (PARTONS' own scalar
+`computeSingleKinematic`, GPD-type filtering included) and packs the results into no-grad tensors.  Nothing is lost, since a parametric model has no parameters in the graph.
 `observ_calc_scalar_cff()` now attaches `DVCSCFFConstant` directly; its 28 tests reproduce the
 adapter-era output line for line.
 
@@ -1100,6 +1145,71 @@ up to 1815 on values spanning [−1.1, 1.8], giving `xlim = ±1996` against `yli
 `set_aspect('equal', 'box')` then squashes the axes to 2000:1.  Fixed in the XLU notebook by
 setting limits from the *values*.  The other two are unaffected (errors comparable to values).
 
+---
+
+### Every link follows PARTONS' structure (2026-10-02 to 2026-10-19)
+
+A series of refactors that make the torch chain's call stack the same shape as PARTONS' at every
+link.  No physics changed.  After each step the 28 BMJ12 differential tests reproduced the
+previous output line for line (0 of 791 lines differ), and after a central fit the three
+`observ_calc*` paths agreed to every printed digit with `requires_grad = true`.  `CLAUDE.md` has
+the full session notes.
+
+The 2026-10-02 to 2026-10-07 work was merged into `devel` with PR #17.  The 2026-10-16 and
+2026-10-19 work was done on branch `dvcs-observable-torch-shared-code` (issue #18).
+
+**Any PARTONS CFF module plugs into the torch process (2026-10-02).**  `DVCSProcessBMJ12Torch` used
+to accept only a CFF module with a tensor interface.  Now, as the scalar process does, it takes
+any PARTONS CFF module (`DVCSCFFConstant`, `DVCSCFFStandard`, …): it evaluates the module point by
+point and packs the results into no-grad tensors.  The `DVCSCFFScalarTorch` adapter this made
+unnecessary was removed on 2026-10-07.
+
+**Each torch observable sits directly under the PARTONS class it mirrors (2026-10-05).**  The 12
+moment and φ-integrated observables used to derive from their *pointwise* torch class, so falling
+back to PARTONS would have returned the pointwise value.  They now derive from their PARTONS moment
+class (`DVCSAluMinusSin1PhiTorch : PARTONS::DVCSAluMinusSin1Phi`, …).  The result: a torch
+observable on a non-torch process (`DVCSProcessBMJ12`, GV08, VGG99) now gives PARTONS' own value
+on its scalar path, with full coverage including polarized targets; its tensor path still throws.
+Because a moment class can no longer also inherit the torch pointwise class, the pointwise
+formulas became static functions that the moments call.  `DVCSProcessModuleTorch::tryFrom()` and
+`from()` replaced ten copies of the "is this a torch process?" check.
+
+**CFF interfaces renamed, and the CFF step moved into the process base (2026-10-07).**
+`CFFModuleTorch<K>` → `ConvolCoeffFunctionModuleTorch<K>` and `DVCSCFFModuleTorch` →
+`DVCSConvolCoeffFunctionModuleTorch`, after their PARTONS twins.  Fetching the CFFs (xi-converter,
+scales, CFF module) is generic, so it moved from `DVCSProcessBMJ12Torch` into
+`DVCSProcessModuleTorch::computeConvolCoeffFunctionTensorBatch()`, which stores them in
+`m_cffsBatch` — as PARTONS' `DVCSProcessModule::computeConvolCoeffFunction()` does.  The BMJ12
+class now holds only BMJ12 code.
+
+**The process is chosen by name (2026-10-07).**  `CFF_NN_Fitter`'s `process_name` argument (see
+[Defining the fitter object](#defining-the-fitter-object)) replaced seven hardcoded class IDs.  It is
+resolved through PARTONS' factory, so a new torch process needs no change to the fitter.  It fails
+at startup and says which mistake it was: a process with no torch version, or a misspelled name.
+
+**`DVCSObservableTorch` holds the code every DVCS observable shares (2026-10-16).**  It used to be a
+one-line alias, so all 22 observables repeated the same unpacking of the kinematics list into
+tensors and the same scalar wrapper.  It is now a class with `unpackKinematics()` and
+`computeObservableFromTensor()`, as PARTONS keeps shared code in `DVCSObservable` (−488 / +76
+lines across the 22 files).  Each observable keeps a three-line `computeObservable()`, because
+that is a PARTONS method and can only be overridden on the PARTONS side.
+
+**CFFs are fetched through a CFF service (2026-10-16).**  PARTONS' process never calls its CFF
+module directly; `DVCSConvolCoeffFunctionService` does, after restricting the GPD types to those
+the module provides.  The new `DVCSConvolCoeffFunctionServiceTorch` does the same for the torch
+chain: it asks the network for tensors directly, and runs any other CFF module point by point
+through PARTONS' own scalar service, so PARTONS' GPD-type filtering now applies on the torch path
+too.  The one thing not copied is the scalar process's cache: during training the network changes
+at fixed kinematics, so a cached result would be stale and would cut the gradient.
+
+**Setup and checks run in PARTONS' order (2026-10-19).**  `DVCSObservableTorch::computeTensor()` /
+`computeTensorBatch()` now run the module's setup and configuration check before the observable's
+calculation, as `DVCSObservable::compute()` does.  `DVCSConvolCoeffFunctionModuleTorch::
+computeAllCFFsTensorBatch()` runs the module's setup and a Q² check over the whole batch, then the
+network's `computeAllCFFsTensorBatchImpl()`.  PARTONS' setup and check functions are protected,
+so the new `PartonsModuleLifecycle.h` gives the torch code a standard-C++ way to call them, with
+virtual dispatch preserved.  PARTONS' own `isModuleWellConfigured()` is not called on a batch: it
+checks a single point's Q², which a batch never sets.
 
 ---
 
@@ -1199,18 +1309,80 @@ directory** — so `cd bin && ./Run_CFF_NN_Fit` makes them resolve to `bin/bin/�
 
 ---
 
+## Running the DVCS CFF fit
+
+The executable is **`Run_CFF_NN_Fit`** (entry point `src/Run_CFF_NN_Fit.cpp`); build and run it
+as described in [Build](#build).  It runs the whole fit:
+
+- it trains the neural network directly on the observable data, through the differentiable torch
+  chain (`train_nn()`);
+- it predicts and evaluates the result (`predict()`);
+- it runs the replica ensemble and exports the models (`train_replicas()`, `export_replicas()`).
+
+The data file's header picks the observable to fit (see [Data format](#data-format)).  The
+`process_name` argument picks the process, and it defaults to `DVCSProcessBMJ12`.
+
+`NN_CFF_fit` (`src/NN_CFF_fit.cpp`) is an older executable.  It's an earlier, simpler fit that
+doesn't use the PARTONS observable pipeline, so `Run_CFF_NN_Fit` is the one to use.
+
+### Defining the fitter object
+
+The fitter object in `src/Run_CFF_NN_Fit.cpp` is a `CFF_NN_Fitter`.  Its constructor
+(`include/NNFit/CFF_NN_Fit.h`) takes five arguments, and only the first is required:
+
+| # | Argument | Type | Default | What it does |
+|---|---|---|---|---|
+| 1 | `data_path` | `std::string` | **required** | Path to the data file. |
+| 2 | `test_fraction` | `float` | `0.3f` | Fraction of the points held out for validation (`n_val = n × test_fraction`).  The split is redrawn for every fit and every replica. |
+| 3 | `output_layer` | `std::vector<std::string>` | all 8 CFFs | Which CFFs the network outputs.  The order is the order of the network's outputs. |
+| 4 | `x_pow` | `double` | `0.0` | Rescales the network output: `CFF = xB^x_pow × NN output`.  With `0.0` there's no rescaling. |
+| 5 | `process_name` | `std::string` | `"DVCSProcessBMJ12"` | The PARTONS process name.  The tensor paths use its torch twin, found by adding `"Torch"`. |
+
+What the current runner passes:
+
+```cpp
+CFF_NN_Fitter fitter(
+    ".../BSD_CLAS_18_MH_format_XLU_phi_error.csv",
+    0.3f,
+    {"ImH"},
+    0.0,
+    "DVCSProcessBMJ12");
+```
+
+Things to check for each argument:
+
+- **`data_path`** — the file is `|`-separated, and its header must be exactly
+  `xB|t|Q2|E|phi|<observable>|error`.  The 6th field picks the observable to fit, so it must be the
+  PARTONS class name, such as `DVCSAluMinusSin1Phi`, `DVCSAcCos0Phi` or
+  `DVCSCrossSectionDifferenceLUMinus`.  A bad header, or an observable with no torch version, throws
+  when the program starts.  See [Which observables can be fitted](#which-observables-can-be-fitted).
+- **`output_layer`** — allowed names are `ReH`, `ImH`, `ReE`, `ImE`, `ReHt`, `ImHt`, `ReEt` and
+  `ImEt`.  A name that isn't on this list does **not** raise an error.  That CFF is just set to
+  zero, so a typo such as `"ImHT"` fits nothing and gives no warning (`DVCSCFFNNTorch.cpp`).  Pick
+  the CFFs that match the observable.  Helicity-odd observables (A_LU, XLU) carry the imaginary
+  parts, so use `ImH`.  A_C's cosine moments carry the real parts, so use `ReH`.
+- **`process_name`** — this PARTONS installation has BMJ12, GV08 and VGG99, but only BMJ12 has a
+  torch version.  Any other name fails at startup with a message that says which mistake it was.
+
+The output paths aren't constructor arguments.  They're hardcoded through `CFF_NN_Fitter::OUT_DIR`
+(see [Output files](#output-files-my_analysispartons_output)).
+
+---
+
 ## Dependencies
 
 | Library | Purpose |
 |---|---|
 | PARTONS | DVCS observable and GPD calculation framework |
 | ElementaryUtils | Logging, parameter handling (PARTONS dependency) |
-| NumA++ | Neural network primitives used by PARTONS replicas |
+| NumA++ | Numerical library of PARTONS (integrators, neural-network primitives for its CFF replicas); `MathIntegratorModuleTorch` reads its Gauss–Legendre nodes and weights |
 | libtorch | C++ PyTorch — neural network training and autograd |
 | GSL | Numerical integration (used by PARTONS) |
 | LHAPDF | Parton distribution functions |
 | Apfel++ | DGLAP evolution |
 | libxml2 | PARTONS XML scenario parsing |
+| SFML (system) | Threads and mutexes (used by ElementaryUtils and PARTONS) |
+| CLN | Arbitrary-precision numbers (used by PARTONS' LiSK polylogarithm code) |
 
 libtorch is bundled locally at `libtorch/`.  All others are found via `cmake/Modules/`.
 
@@ -1273,6 +1445,41 @@ the observable itself.  Only `*_error.csv` files are fittable.
 
 φ is loaded and passed into the kinematics.  A **moment** leaf integrates it away; a **pointwise**
 leaf evaluates each row at its own φ, so for those the φ column is live data.
+
+### Which observables can be fitted
+
+PARTONS has 59 DVCS observables (`partons/include/partons/modules/observable/DVCS/`).  22 have a
+torch version and 37 don't.  All 22 torch versions are compiled into `Run_CFF_NN_Fit`.
+
+The pattern is simple: everything with an **unpolarized target** has a torch version, and nothing
+with a **polarized target** does.
+
+**Have a torch version (22): these can be fitted.**  The name you put in the data file's header is
+the PARTONS name; the torch version is the same name plus `Torch`.
+
+| Family | Pointwise | Moments / integrated over φ |
+|---|---|---|
+| A_LU, beam-spin asymmetry (9) | `DVCSAluMinus`, `DVCSAluPlus`, `DVCSAluDVCS`, `DVCSAluInt` | `DVCSAluMinusSin1Phi`, `DVCSAluMinusSin2Phi`, `DVCSAluDVCSSin1Phi`, `DVCSAluIntSin1Phi`, `DVCSAluIntSin2Phi` |
+| A_C, beam-charge asymmetry (5) | `DVCSAc` | `DVCSAcCos0Phi`, `DVCSAcCos1Phi`, `DVCSAcCos2Phi`, `DVCSAcCos3Phi` |
+| Cross sections, in nb (8) | `DVCSCrossSectionUUMinus`, `DVCSCrossSectionDifferenceLUMinus`, `DVCSCrossSectionUUBHSubProc`, `DVCSCrossSectionUUDVCSSubProc`, `DVCSCrossSectionUUVirtualPhotoProduction` | `DVCSCrossSectionUUMinusPhiIntegrated`, `DVCSCrossSectionUUDVCSSubProcPhiIntegrated`, `DVCSCrossSectionUUVirtualPhotoProductionPhiIntegrated` |
+
+**No torch version (37): these can't be fitted yet.**
+
+| Family | Observables |
+|---|---|
+| A_UL, longitudinally polarized target (8) | `DVCSAulMinus`, `DVCSAulMinusSin1Phi`, `DVCSAulMinusSin2Phi`, `DVCSAulMinusSin3Phi`, `DVCSAulPlus`, `DVCSAulPlusSin1Phi`, `DVCSAulPlusSin2Phi`, `DVCSAulPlusSin3Phi` |
+| A_LL, polarized beam and longitudinally polarized target (8) | `DVCSAllMinus`, `DVCSAllMinusCos0Phi`, `DVCSAllMinusCos1Phi`, `DVCSAllMinusCos2Phi`, `DVCSAllPlus`, `DVCSAllPlusCos0Phi`, `DVCSAllPlusCos1Phi`, `DVCSAllPlusCos2Phi` |
+| A_UT, transversely polarized target (8) | `DVCSAutMinusSinPhiMPhis`, `DVCSAutMinusSinPhiMPhisCos0Phi`, `DVCSAutDVCSSinPhiMPhis`, `DVCSAutDVCSSinPhiMPhisCos0Phi`, `DVCSAutIntSinPhiMPhis`, `DVCSAutIntSinPhiMPhisCos0Phi`, `DVCSAutIntSinPhiMPhisCos1Phi`, `DVCSAutIntSinPhiMPhisSin1Phi` |
+| A_LT, polarized beam and transversely polarized target (12) | `DVCSAltDVCSCosPhiMPhis`, `DVCSAltDVCSCosPhiMPhisCos0Phi`, `DVCSAltDVCSCosPhiMPhisCos1Phi`, `DVCSAltDVCSSinPhiMPhis`, `DVCSAltDVCSSinPhiMPhisSin1Phi`, `DVCSAltIntCosPhiMPhis`, `DVCSAltIntCosPhiMPhisCos0Phi`, `DVCSAltIntCosPhiMPhisCos1Phi`, `DVCSAltIntCosPhiMPhisCos2Phi`, `DVCSAltIntSinPhiMPhis`, `DVCSAltIntSinPhiMPhisSin1Phi`, `DVCSAltIntSinPhiMPhisSin2Phi` |
+| Total cross section (1) | `DVCSCrossSectionTotal` — left out on purpose: PARTONS computes it with a Monte Carlo integration over (y, Q², t), and that can't be expressed as a torch calculation. |
+
+The 36 polarized-target observables are all blocked by the same thing.  The torch version of the
+BMJ12 process only includes the unpolarized-target terms; the longitudinally and transversely
+polarized target terms were never transcribed.  Adding those terms to `DVCSProcessBMJ12Torch` would
+unblock all 36 at once.
+
+If you put one of these 37 names in a data file's header, the fit stops at startup with an error.
+It won't quietly fit the wrong physics.
 
 ### Datasets fitted
 

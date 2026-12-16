@@ -2,7 +2,6 @@
 // Created by Mariana Khachatryan on 6/16/26.
 //
 
-#include "NNFit/Theory/Beans/Obs/DVCS/DVCSObservableResultTorch.h"
 #include "NNFit/Theory/Modules/Obs/DVCS/DVCSAluMinusTorch.h"
 
 #include <ElementaryUtils/logger/CustomException.h>
@@ -76,22 +75,9 @@ PARTONS::PhysicalType<torch::Tensor> DVCSAluMinusTorch::computeTensorImplBatch(
     // So this is one batched evaluation over all N points -- no per-point loop,
     // and no O(N^2) diagonal extraction from the shared-grid form. It is in fact
     // cheaper than a moment: the same operation count over M=1 instead of M=20.
-    const size_t N = kinematics.size();
-    std::vector<double> xBVec(N), tVec(N), Q2Vec(N), EVec(N), phiVec(N);
-    for (size_t i = 0; i < N; ++i) {
-        const PARTONS::DVCSObservableKinematic& kin = kinematics[i];
-        xBVec[i]  = kin.getXB().getValue();
-        tVec[i]   = kin.getT().getValue();
-        Q2Vec[i]  = kin.getQ2().getValue();
-        EVec[i]   = kin.getE().getValue();
-        phiVec[i] = kin.getPhi().getValue();   // the moment leaves ignore this
-    }
-    const torch::TensorOptions f64 = torch::TensorOptions().dtype(torch::kFloat64);
-    torch::Tensor xB  = torch::tensor(xBVec, f64);
-    torch::Tensor t   = torch::tensor(tVec, f64);
-    torch::Tensor Q2  = torch::tensor(Q2Vec, f64);
-    torch::Tensor E   = torch::tensor(EVec, f64);
-    torch::Tensor phi = torch::tensor(phiVec, f64).unsqueeze(1); // [N] -> [N,1]
+    const KinematicsBatch k = unpackKinematics(kinematics);
+    const torch::Tensor &xB = k.xB, &t = k.t, &Q2 = k.Q2, &E = k.E;
+    const torch::Tensor phi = k.phi.unsqueeze(1); // [N] -> [N,1]: each point at its own phi
 
     PARTONS::PhysicalType<torch::Tensor> r = aLUTensorBatch(
             DVCSProcessModuleTorch::from(m_pProcessModule, getClassName()),
@@ -118,11 +104,5 @@ PARTONS::PhysicalType<double> DVCSAluMinusTorch::computeObservable(
     if (!DVCSProcessModuleTorch::tryFrom(m_pProcessModule))
         return PARTONS::DVCSAluMinus::computeObservable(kinematic, gpdType);
 
-    torch::NoGradGuard no_grad;
-    DVCSObservableResultTorch r =
-            computeTensor(kinematic);
-    // The unit is taken FROM the tensor result rather than hardcoded here, so
-    // the two paths cannot disagree about what this observable returns.
-    return PARTONS::PhysicalType<double>(r.getTensor().item<double>(),
-            r.getUnit());
+    return computeObservableFromTensor(kinematic);
 }

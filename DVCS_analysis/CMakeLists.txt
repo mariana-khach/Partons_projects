@@ -85,6 +85,7 @@ list(REMOVE_ITEM source_files ${CMAKE_CURRENT_SOURCE_DIR}/src/NNFit/CustomLoss.c
 list(REMOVE_ITEM source_files ${CMAKE_CURRENT_SOURCE_DIR}/src/NNFit/Theory/Modules/CFFs/DVCS/DVCSCFFNNTorch.cpp)
 list(REMOVE_ITEM source_files ${CMAKE_CURRENT_SOURCE_DIR}/src/NNFit/Theory/Modules/MathIntegratorModuleTorch.cpp)
 list(REMOVE_ITEM source_files ${CMAKE_CURRENT_SOURCE_DIR}/src/NNFit/Theory/Modules/Services/DVCS/DVCSObservableServiceTorch.cpp)
+list(REMOVE_ITEM source_files ${CMAKE_CURRENT_SOURCE_DIR}/src/NNFit/Theory/Modules/Services/DVCS/DVCSConvolCoeffFunctionServiceTorch.cpp)
 list(REMOVE_ITEM source_files ${CMAKE_CURRENT_SOURCE_DIR}/src/NNFit/Theory/Modules/Processes/DVCS/DVCSProcessBMJ12Torch.cpp)
 list(REMOVE_ITEM source_files ${CMAKE_CURRENT_SOURCE_DIR}/src/NNFit/Theory/Modules/Obs/DVCS/DVCSAluMinusTorch.cpp)
 list(REMOVE_ITEM source_files ${CMAKE_CURRENT_SOURCE_DIR}/src/NNFit/Theory/Modules/Obs/DVCS/DVCSAluMinusSin1PhiTorch.cpp)
@@ -187,6 +188,7 @@ add_executable(Run_CFF_NN_Fit src/Run_CFF_NN_Fit.cpp src/NNFit/CFF_NN_Fit.cpp
 	src/NNFit/Theory/Modules/CFFs/DVCS/DVCSCFFNNTorch.cpp
 	src/NNFit/Theory/Modules/MathIntegratorModuleTorch.cpp
 	src/NNFit/Theory/Modules/Services/DVCS/DVCSObservableServiceTorch.cpp
+	src/NNFit/Theory/Modules/Services/DVCS/DVCSConvolCoeffFunctionServiceTorch.cpp
 	src/NNFit/Theory/Modules/Processes/DVCS/DVCSProcessBMJ12Torch.cpp
 	src/NNFit/Theory/Modules/Obs/DVCS/DVCSAluMinusTorch.cpp
 	src/NNFit/Theory/Modules/Obs/DVCS/DVCSAluMinusSin1PhiTorch.cpp

@@ -2,7 +2,6 @@
 // Created by Mariana Khachatryan on 9/23/26.
 //
 
-#include "NNFit/Theory/Beans/Obs/DVCS/DVCSObservableResultTorch.h"
 #include "NNFit/Theory/Modules/Obs/DVCS/DVCSCrossSectionUUBHSubProcTorch.h"
 
 #include <ElementaryUtils/logger/CustomException.h>
@@ -12,7 +11,6 @@
 #include <partons/modules/process/DVCS/DVCSProcessModule.h>
 #include <partons/utils/type/PhysicalUnit.h>
 
-#include <vector>
 
 #include "NNFit/Theory/Modules/Processes/DVCS/DVCSProcessModuleTorch.h"
 
@@ -70,22 +68,9 @@ PARTONS::PhysicalType<torch::Tensor> DVCSCrossSectionUUBHSubProcTorch::crossSect
 PARTONS::PhysicalType<torch::Tensor> DVCSCrossSectionUUBHSubProcTorch::computeTensorImplBatch(
         const PARTONS::List<PARTONS::DVCSObservableKinematic>& kinematics) {
 
-    const size_t N = kinematics.size();
-    std::vector<double> xBVec(N), tVec(N), Q2Vec(N), EVec(N), phiVec(N);
-    for (size_t i = 0; i < N; ++i) {
-        const PARTONS::DVCSObservableKinematic& kin = kinematics[i];
-        xBVec[i]  = kin.getXB().getValue();
-        tVec[i]   = kin.getT().getValue();
-        Q2Vec[i]  = kin.getQ2().getValue();
-        EVec[i]   = kin.getE().getValue();
-        phiVec[i] = kin.getPhi().getValue();
-    }
-    const torch::TensorOptions f64 = torch::TensorOptions().dtype(torch::kFloat64);
-    torch::Tensor xB  = torch::tensor(xBVec, f64);
-    torch::Tensor t   = torch::tensor(tVec, f64);
-    torch::Tensor Q2  = torch::tensor(Q2Vec, f64);
-    torch::Tensor E   = torch::tensor(EVec, f64);
-    torch::Tensor phi = torch::tensor(phiVec, f64).unsqueeze(1); // [N] -> [N,1]
+    const KinematicsBatch k = unpackKinematics(kinematics);
+    const torch::Tensor &xB = k.xB, &t = k.t, &Q2 = k.Q2, &E = k.E;
+    const torch::Tensor phi = k.phi.unsqueeze(1); // [N] -> [N,1]: each point at its own phi
 
     PARTONS::PhysicalType<torch::Tensor> r =
             crossSectionNbTensorBatch(
@@ -109,11 +94,5 @@ PARTONS::PhysicalType<double> DVCSCrossSectionUUBHSubProcTorch::computeObservabl
     if (!DVCSProcessModuleTorch::tryFrom(m_pProcessModule))
         return PARTONS::DVCSCrossSectionUUBHSubProc::computeObservable(kinematic, gpdType);
 
-    torch::NoGradGuard no_grad;
-    DVCSObservableResultTorch r =
-            computeTensor(kinematic);
-    // The unit is taken FROM the tensor result rather than hardcoded here, so
-    // the two paths cannot disagree about what this observable returns.
-    return PARTONS::PhysicalType<double>(r.getTensor().item<double>(),
-            r.getUnit());
+    return computeObservableFromTensor(kinematic);
 }

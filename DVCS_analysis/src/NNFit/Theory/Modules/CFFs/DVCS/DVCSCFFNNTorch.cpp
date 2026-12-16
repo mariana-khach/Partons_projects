@@ -177,7 +177,7 @@ torch::Tensor DVCSCFFNNTorch::cffComponentTensorBatch(const torch::Tensor& outpu
 // Tensor CFFs
 // ---------------------------------------------------------------------------
 
-DVCSCFFNNTorch::AllCFFsTensorBatch DVCSCFFNNTorch::computeAllCFFsTensorBatch(
+DVCSCFFNNTorch::AllCFFsTensorBatch DVCSCFFNNTorch::computeAllCFFsTensorBatchImpl(
         const torch::Tensor& xi, const torch::Tensor& t, const torch::Tensor& Q2,
         const torch::Tensor& /* muF2 */, const torch::Tensor& /* muR2 */) {
 

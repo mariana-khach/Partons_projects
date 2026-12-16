@@ -21,15 +21,19 @@
  * (there is exactly one tensor result shape), so only the KinematicType is
  * templated.
  *
- * Mirrors the scalar compute()/computeObservable() split via the non-virtual
- * interface (NVI) idiom:
- *   - computeTensor()      — public template method, the differentiable sibling
- *                            of Observable::compute(). The single entry point.
- *   - computeTensorImpl()  — protected pure-virtual hook, the sibling of
- *                            Observable::computeObservable(), supplied by leaves.
+ * Mirrors PARTONS' observable layering exactly:
+ *   - computeTensor() / computeTensorBatch() -- public PURE-VIRTUAL entry
+ *     points, as Observable<K,R>::compute() is pure virtual in PARTONS. They
+ *     are implemented one level down, by the channel class (DVCSObservableTorch,
+ *     as DVCSObservable implements compute()), which runs the module lifecycle
+ *     and wraps the result in the bean.
+ *   - computeTensorImpl() / computeTensorImplBatch() -- protected pure-virtual
+ *     hooks, the siblings of Observable::computeObservable(), supplied by the
+ *     leaves.
  *
- * Instantiated per channel exactly as PARTONS instantiates Observable<K,R>:
- *   using DVCSObservableTorch = ObservableTorch<PARTONS::DVCSObservableKinematic>;
+ * Until 2026-10-19 the entry points were implemented here, in the generic
+ * template, so the torch call stack had no channel-level step where PARTONS
+ * has DVCSObservable::compute().
  */
 template <typename KinematicType>
 class ObservableTorch {
@@ -39,37 +43,26 @@ public:
     virtual ~ObservableTorch() = default;
 
     /**
-     * Differentiable observable value at the given kinematics (template method).
-     * Delegates to the computeTensorImpl() hook; kept as a distinct layer so the
-     * tensor chain matches the scalar compute()/computeObservable() split and so
-     * shared pre/post work can be added here without touching the leaves.
+     * Differentiable observable value at one kinematic point -- the tensor
+     * twin of Observable::compute(). Implemented by the channel class.
      * @return Result bean carrying a 0-d unit-tagged tensor, grad-connected
      *         to the NN parameters.
      */
-    ObservableResultTorch<KinematicType> computeTensor(
-            const KinematicType& kinematic) {
-        PARTONS::List<KinematicType> one;
-        one.add(kinematic);
-        return ObservableResultTorch<KinematicType>(computeTensorImpl(kinematic),
-                one);
-    }
+    virtual ObservableResultTorch<KinematicType> computeTensor(
+            const KinematicType& kinematic) = 0;
 
     /**
-     * Batched (N-point) sibling of computeTensor(): the differentiable value
-     * at N kinematic points at once. Delegates to the computeTensorImplBatch()
-     * hook. Channel-agnostic: takes PARTONS' own List<KinematicType>,
-     * mirroring the scalar chain's computeManyKinematic bean-list convention.
+     * Batched (N-point) sibling of computeTensor(). Implemented by the channel
+     * class. Takes PARTONS' own List<KinematicType>, mirroring the scalar
+     * chain's computeManyKinematic bean-list convention.
      * @return Result bean carrying an [N] unit-tagged tensor, grad-connected
      *         to the NN parameters, alongside the kinematics it was evaluated
-     *         at. One bean for the whole batch — the scalar chain returns
+     *         at. One bean for the whole batch -- the scalar chain returns
      *         List<ObservableResult>, one per point, because Result<K>'s
      *         kinematic is singular.
      */
-    ObservableResultTorch<KinematicType> computeTensorBatch(
-            const PARTONS::List<KinematicType>& kinematics) {
-        return ObservableResultTorch<KinematicType>(
-                computeTensorImplBatch(kinematics), kinematics);
-    }
+    virtual ObservableResultTorch<KinematicType> computeTensorBatch(
+            const PARTONS::List<KinematicType>& kinematics) = 0;
 
 protected:
 
@@ -77,7 +70,7 @@ protected:
      * Physics hook implementing the observable, supplied by the concrete leaf —
      * the tensor sibling of Observable::computeObservable(). Returns a
      * unit-tagged value exactly as computeObservable() returns
-     * PhysicalType<double>; the template method above wraps it in the bean.
+     * PhysicalType<double>; the channel class's computeTensor() wraps it in the bean.
      */
     virtual PARTONS::PhysicalType<torch::Tensor> computeTensorImpl(
             const KinematicType& kinematic) = 0;
