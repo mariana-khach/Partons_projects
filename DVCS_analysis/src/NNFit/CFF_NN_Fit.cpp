@@ -170,6 +170,7 @@ CFF_NN_Fitter::FitOutcome CFF_NN_Fitter::fit_once(
     // CustomLoss::forward()) -- the kinematics are fixed for the whole
     // fit_once() call (only the NN weights change epoch to epoch), so the
     // List<K> pack cost is paid once per fit rather than 2x per epoch.
+    //lambda function, needed only inside fit_once()
     auto buildKinematicList = [](const torch::Tensor& Xs, const torch::Tensor& Es,
             const torch::Tensor& phis) {
         PARTONS::List<PARTONS::DVCSObservableKinematic> list;
